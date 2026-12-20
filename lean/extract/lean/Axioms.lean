@@ -1,0 +1,23 @@
+import PoolPureProofs
+#print axioms pool_pure.free_after_reserve_spec
+#print axioms pool_pure.valid_suite_spec
+#print axioms pool_pure.admit_t_spec
+#print axioms pool_pure.draw_t_spec
+#print axioms pool_pure.release_t_spec
+#print axioms pool_pure.return_t_spec
+#print axioms pool_pure.gov_float_amount_spec
+#print axioms pool_pure.lost_race_spec
+#print axioms pool_pure.stake_fate_reclaim
+#print axioms pool_pure.stake_fate_close
+#print axioms pool_pure.may_open_spec
+#print axioms pool_pure.refund_open_spec
+#print axioms pool_pure.tree_capacity_val
+#print axioms pool_pure.tree_cap_spec
+#print axioms pool_pure.slice_eq_u8
+#print axioms pool_pure.fee_wallet_ok_spec
+#print axioms pool_pure.check_false_fee
+#print axioms pool_pure.fee_route_spec
+#print axioms pool_pure.may_open_model
+#print axioms pool_pure.refund_open_model
+#print axioms pool_pure.fee_wallet_ok_needs_all
+#print axioms pool_pure.u32_le_max

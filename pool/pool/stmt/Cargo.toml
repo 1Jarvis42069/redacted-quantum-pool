@@ -1,0 +1,58 @@
+[package]
+name = "pool-stmt"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["all-cfgs"]
+# Host / lab: compile every parameter set. The sBPF program depends on this
+# crate with default-features = false and enables only the live target.
+all-cfgs = ["t128", "t256", "t128s8", "t128d8", "t128b8", "t128b9", "t128s10", "t256b10"]
+t128 = []
+t256 = ["dep:p3-goldilocks"]
+t128s8 = []
+t128d8 = []
+t128b8 = []
+t128b9 = []
+t128s10 = []
+t256b10 = ["dep:p3-goldilocks"]
+cache-profile = []
+# Build-time cluster genesis binding. Exactly one is required; lib.rs compile_error!s otherwise.
+cluster-localnet = []
+cluster-devnet = []
+cluster-mainnet-beta = []
+
+[dependencies]
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
+p3-util.workspace = true
+p3-air.workspace = true
+p3-field.workspace = true
+p3-matrix.workspace = true
+p3-koala-bear.workspace = true
+p3-goldilocks = { workspace = true, optional = true }
+p3-poseidon2.workspace = true
+p3-poseidon2-air.workspace = true
+p3-uni-stark.workspace = true
+p3-fri.workspace = true
+p3-commit.workspace = true
+p3-merkle-tree.workspace = true
+p3-symmetric.workspace = true
+p3-challenger.workspace = true
+p3-dft.workspace = true
+rand = { version = "0.10.1", default-features = false, features = ["std_rng"] }
+
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+p3-security.workspace = true
+
+# Host: sha2 via solana-nostd-sha256. sBPF: the sol_sha256 syscall declared with solana-define-syscall (the same
+# crate pinocchio uses). solana-nostd-sha256 0.1.3 declares it as a plain `extern "C"` symbol, which on sBPF v3
+# (static syscalls) links to a self-call (`call -1`) and recurses until the 64-frame limit; found in M0.
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-nostd-sha256 = "=0.1.3"
+[target.'cfg(target_os = "solana")'.dependencies]
+solana-define-syscall = "=4.0.1"
+
+

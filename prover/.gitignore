@@ -1,0 +1,6 @@
+/target/
+/target-parallel/
+/target-wasm-simd/
+/target-wasm-threads/
+/out/
+*.log

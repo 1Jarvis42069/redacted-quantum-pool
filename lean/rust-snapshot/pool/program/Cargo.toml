@@ -1,0 +1,81 @@
+[package]
+name = "pool-verifier"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Each target feature forwards to pool-stmt so the sBPF crate compiles only that
+# parameter set (Goldilocks / extra KoalaBear monomorphs stay off).
+t128 = ["pool-stmt/t128"]
+t256 = ["pool-stmt/t256"]
+# lab heap: bump allocator over 64 MB instead of the real 256 KB cap (monolithic measurement only)
+labheap = []
+fri37 = []
+sparse = []
+querylab = []
+profile = ["p3-uni-stark/profile"]
+salt8 = ["pool-stmt/t128s8"]
+salt10 = ["pool-stmt/t128s10"]
+t256b10 = ["pool-stmt/t256b10"]
+digest8 = ["pool-stmt/t128d8"]
+blowup8 = ["pool-stmt/t128b8"]
+blowup9 = ["pool-stmt/t128b9"]
+# Lab-only: monolithic verify (ops 0 and 3), symbolic quotient analysis (op 1), probe (op 2).
+# Production builds omit this. Lab scripts (build-r4.sh) pass it explicitly.
+monolith = []
+cluster-localnet = ["pool-stmt/cluster-localnet"]
+cluster-devnet = ["pool-stmt/cluster-devnet"]
+cluster-mainnet-beta = ["pool-stmt/cluster-mainnet-beta"]
+# r29 I-3: devnet/localnet rollover rehearsal only. Op 54 (init) writes REHEARSAL_CAP into tree 0's capacity so a rollover
+# needs 64 appends instead of 629,146. Refused with cluster-mainnet-beta (compile_error) and by build-prod.sh.
+rehearsal = []
+
+[dependencies]
+pool-stmt = { path = "../stmt", default-features = false }
+p3-uni-stark = { path = "../vendor/p3-uni-stark" }
+p3-poseidon2-air = { path = "../../third_party/Plonky3/poseidon2-air" }
+p3-commit = { path = "../../third_party/Plonky3/commit" }
+p3-air = { path = "../../third_party/Plonky3/air" }
+p3-symmetric = { path = "../../third_party/Plonky3/symmetric" }
+pinocchio-system = "=0.5.0"
+p3-field = { path = "../../third_party/Plonky3/field" }
+pinocchio = { version = "=0.10.2" }
+# Direct dep so the tree inherits max_level_off. p3-uni-stark uses tracing::instrument;
+# without these feature flags, rust-lld fails on discarded tracing_core sections.
+tracing = { version = "0.1.44", default-features = false, features = ["max_level_off", "release_max_level_off"] }
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+
+[profile.release.package.p3-field]
+opt-level = 2
+[profile.release.package.p3-monty-31]
+opt-level = 2
+[profile.release.package.pool-stmt]
+opt-level = 2
+
+# Size-oriented alternative. opt-level "z" can raise CU; the query path is already
+# at 1,390,667 of 1,400,000 after T21, so do not ship this profile until CU is remeasured.
+[profile.release-size]
+inherits = "release"
+opt-level = "z"
+panic = "abort"
+# Do not set strip = "symbols": llvm-strip --strip-unneeded / rustc strip can drop
+# the global `entrypoint` symbol, and a symbol-free ELF ran setup-0 to the 1.4M CU
+# cap in Mollusk even though .text and .rodata matched the working ELF. The
+# production script keeps `entrypoint` and strips everything else.
+
+# Host unit tests only (Freeze 2 item 62): PDA derivation off-chain needs the curve. Dev-dependency
+# features do not reach the sBPF build (resolver 3), so the deployed ELF is unaffected.
+[dev-dependencies]
+solana-address = { version = "=2.9.0", features = ["curve25519"] }

@@ -1,0 +1,5 @@
+name = "lean_pool"
+defaultTargets = ["LeanPool"]
+
+[[lean_lib]]
+name = "LeanPool"

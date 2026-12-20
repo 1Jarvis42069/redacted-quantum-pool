@@ -1,0 +1,20 @@
+[package]
+name = "pool-prover"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+pool-stmt = { path = "../stmt", features = ["cluster-localnet"] }
+p3-air.workspace = true
+p3-field.workspace = true
+p3-matrix.workspace = true
+p3-uni-stark.workspace = true
+p3-fri.workspace = true
+p3-commit.workspace = true
+p3-poseidon2-air.workspace = true
+p3-security.workspace = true
+rand = { version = "0.10.1", default-features = false, features = ["std_rng", "std"] }
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+bincode = "=1.3.3"
+p3-maybe-rayon = { path = "../../third_party/Plonky3/maybe-rayon", features = ["parallel"] }

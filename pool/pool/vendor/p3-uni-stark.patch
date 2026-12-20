@@ -1,0 +1,186 @@
+--- third_party/Plonky3/uni-stark/src/verifier.rs
++++ pool/vendor/p3-uni-stark/src/verifier.rs
+@@ -24,6 +24,16 @@
+     PreprocessedVerifierKey, Proof, StarkGenericConfig, StarkShape, StarkVerifierTranscript, Val,
+     VerifierConstraintFolder,
+ };
++
++#[inline(always)]
++fn profile_phase(label: &str) {
++    #[cfg(all(feature = "profile", target_os = "solana"))]
++    unsafe {
++        solana_define_syscall::definitions::sol_log_(label.as_ptr(), label.len() as u64);
++        solana_define_syscall::definitions::sol_log_compute_units_();
++    }
++    let _ = label;
++}
+ 
+ pub fn validate_degree_bits(
+     air: Option<usize>,
+@@ -357,6 +367,7 @@
+     init_trace_domain: Domain<SC>,
+     randomized_quotient_chunks_domains: &[Domain<SC>],
+     zeta: SC::Challenge,
++    periodic_eval: Option<fn(&A, Domain<SC>, SC::Challenge) -> Vec<SC::Challenge>>,
+ ) -> Result<OpeningClaims<SC>, VerificationError<PcsError<SC>>>
+ where
+     SC: StarkGenericConfig,
+@@ -374,7 +385,10 @@
+     let periodic_columns = PeriodicColumns::new(&declared, init_trace_domain.size())?;
+ 
+     let periodic_values: Vec<SC::Challenge> =
+-        init_trace_domain.evaluate_periodic_columns_at(periodic_columns, zeta);
++        match periodic_eval {
++            Some(eval) => eval(air, init_trace_domain, zeta),
++            None => init_trace_domain.evaluate_periodic_columns_at(periodic_columns, zeta),
++        };
+ 
+     let zeta_next = init_trace_domain
+         .next_point(zeta)
+@@ -474,6 +488,76 @@
+     SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
+     A: Air<SymbolicAirBuilder<Val<SC>>> + for<'a> Air<VerifierConstraintFolder<'a, SC>>,
+ {
++    verify_inner(config, air, proof, public_values, preprocessed_vk, None, None, None)
++}
++
++/// M0 PATCH: same as `verify`, but the AIR's log quotient-chunk count is supplied as a fixed verifier-key
++/// constant (computed once off-chain with `get_log_num_quotient_chunks_for_domain`) instead of being
++/// re-derived by symbolic evaluation. The symbolic pass recurses deeper than sBPF's 64-frame limit.
++/// A wrong constant can only make honest proofs fail the shape check; it is never read from the proof.
++pub fn verify_with_log_quotient_chunks<SC, A>(
++    config: &SC,
++    air: &A,
++    proof: &Proof<SC>,
++    public_values: &[Val<SC>],
++    log_num_quotient_chunks: usize,
++) -> Result<(), VerificationError<PcsError<SC>>>
++where
++    SC: StarkGenericConfig,
++    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
++    A: Air<SymbolicAirBuilder<Val<SC>>> + for<'a> Air<VerifierConstraintFolder<'a, SC>>,
++{
++    verify_inner(config, air, proof, public_values, None, Some(log_num_quotient_chunks), None, None)
++}
++
++/// Proposal hook for an independently tested periodic-column evaluator.
++/// The callback is verifier-key code, never proof-controlled input.
++pub fn verify_with_periodic_evaluator<SC, A>(
++    config: &SC, air: &A, proof: &Proof<SC>, public_values: &[Val<SC>],
++    log_num_quotient_chunks: usize,
++    periodic_eval: fn(&A, Domain<SC>, SC::Challenge) -> Vec<SC::Challenge>,
++) -> Result<(), VerificationError<PcsError<SC>>>
++where SC: StarkGenericConfig,
++    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
++    A: Air<SymbolicAirBuilder<Val<SC>>> + for<'a> Air<VerifierConstraintFolder<'a, SC>>,
++{
++    verify_inner(config, air, proof, public_values, None, Some(log_num_quotient_chunks), Some(periodic_eval), None)
++}
++
++/// Partial-verification proposal hook: prepares authenticated-statement claims and checks
++/// AIR constraints, but delegates PCS openings to the caller. Returning from this function
++/// alone MUST NOT authorize a spend. Every sampled query remains owed.
++pub type OpeningHook<'a, SC> = dyn FnMut(
++    Vec<CommitmentWithOpeningPoints<<SC as StarkGenericConfig>::Challenge, Com<SC>, Domain<SC>>>,
++    &mut <SC as StarkGenericConfig>::Challenger,
++) -> Result<(), VerificationError<PcsError<SC>>> + 'a;
++pub fn prepare_deferred_openings<SC, A>(
++    config: &SC, air: &A, proof: &Proof<SC>, public_values: &[Val<SC>],
++    log_chunks: usize, periodic_eval: fn(&A, Domain<SC>, SC::Challenge) -> Vec<SC::Challenge>,
++    hook: &mut OpeningHook<'_, SC>,
++) -> Result<(), VerificationError<PcsError<SC>>>
++where SC: StarkGenericConfig,
++    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
++    A: Air<SymbolicAirBuilder<Val<SC>>> + for<'a> Air<VerifierConstraintFolder<'a, SC>>,
++{
++    verify_inner(config, air, proof, public_values, None, Some(log_chunks), Some(periodic_eval), Some(hook))
++}
++
++fn verify_inner<SC, A>(
++    config: &SC,
++    air: &A,
++    proof: &Proof<SC>,
++    public_values: &[Val<SC>],
++    preprocessed_vk: Option<&PreprocessedVerifierKey<SC>>,
++    fixed_log_chunks: Option<usize>,
++    periodic_eval: Option<fn(&A, Domain<SC>, SC::Challenge) -> Vec<SC::Challenge>>,
++    opening_hook: Option<&mut OpeningHook<'_, SC>>,
++) -> Result<(), VerificationError<PcsError<SC>>>
++where
++    SC: StarkGenericConfig,
++    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
++    A: Air<SymbolicAirBuilder<Val<SC>>> + for<'a> Air<VerifierConstraintFolder<'a, SC>>,
++{
+     // Public inputs reach this proof only through AIR constraints.
+     // A cell listed for backend binding would go completely unbound.
+     assert!(
+@@ -526,12 +610,15 @@
+     // measures trace columns as degree-`(N - 1)` polynomials and accounts for ZK
+     // separately via `is_zk`.
+     let base_degree = 1usize << base_degree_bits;
+-    let log_num_quotient_chunks = get_log_num_quotient_chunks_for_domain::<Val<SC>, A>(
+-        air,
+-        layout,
+-        pcs.natural_domain_for_degree(base_degree),
+-        config.is_zk(),
+-    );
++    let log_num_quotient_chunks = match fixed_log_chunks {
++        Some(l) => l,
++        None => get_log_num_quotient_chunks_for_domain::<Val<SC>, A>(
++            air,
++            layout,
++            pcs.natural_domain_for_degree(base_degree),
++            config.is_zk(),
++        ),
++    };
+     let (_, num_quotient_chunks) = checked_log_size_sum(log_num_quotient_chunks, config.is_zk())
+         .ok_or_else(|| InvalidProofShapeError::QuotientDomainTooLarge {
+             air: None,
+@@ -675,6 +762,7 @@
+     //
+     // Dropping a driver that has not replayed its pattern panics.
+     // A panic raised while an error unwinds aborts the process instead of reporting it.
++    profile_phase("phase: before prepare");
+     let prepared = prepare_opening_claims::<SC, A>(
+         air,
+         commitments,
+@@ -684,22 +772,29 @@
+         init_trace_domain,
+         &randomized_quotient_chunks_domains,
+         zeta,
++        periodic_eval,
+     );
+ 
++    profile_phase("phase: after prepare");
+     // Run the opening argument inside the bracket, lending it the sponge.
+     let checked: Result<_, VerificationError<PcsError<SC>>> = transcript.delegate(|challenger| {
+         let OpeningClaims {
+             periodic_values,
+             claims,
+         } = prepared?;
+-        pcs.verify_with_preprocessing(claims, opening_proof, challenger, preprocessed_index)
+-            .map_err(VerificationError::InvalidOpeningArgument)?;
++        if let Some(hook) = opening_hook {
++            hook(claims, challenger)?;
++        } else {
++            pcs.verify_with_preprocessing(claims, opening_proof, challenger, preprocessed_index)
++                .map_err(VerificationError::InvalidOpeningArgument)?;
++        }
+         Ok(periodic_values)
+     });
+ 
+     // Every described step has now been replayed.
+     transcript.finish();
+ 
++    profile_phase("phase: after PCS");
+     let periodic_values = checked?;
+ 
+     let quotient = recompose_quotient_from_chunks::<SC>(
+@@ -725,6 +820,7 @@
+         }
+         None => None,
+     };
++    profile_phase("phase: before constraints");
+     verify_constraints::<SC, A, PcsError<SC>>(
+         air,
+         &opened_values.trace_local,

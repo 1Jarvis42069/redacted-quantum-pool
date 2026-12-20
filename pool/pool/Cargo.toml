@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["stmt", "prover", "difftest"]
+exclude = ["program", "harness"]
+
+[workspace.dependencies]
+# Plonky3 pinned: git tag v0.8.0, commit a21e3ed42905040ad49c519e402f018381c12d0c (cloned in ../third_party/Plonky3)
+p3-air = { path = "../third_party/Plonky3/air" }
+p3-field = { path = "../third_party/Plonky3/field" }
+p3-matrix = { path = "../third_party/Plonky3/matrix" }
+p3-koala-bear = { path = "../third_party/Plonky3/koala-bear" }
+p3-goldilocks = { path = "../third_party/Plonky3/goldilocks" }
+p3-poseidon2 = { path = "../third_party/Plonky3/poseidon2" }
+p3-poseidon2-air = { path = "../third_party/Plonky3/poseidon2-air" }
+p3-uni-stark = { path = "vendor/p3-uni-stark" }
+p3-fri = { path = "../third_party/Plonky3/fri" }
+p3-commit = { path = "../third_party/Plonky3/commit" }
+p3-merkle-tree = { path = "../third_party/Plonky3/merkle-tree" }
+p3-symmetric = { path = "../third_party/Plonky3/symmetric" }
+p3-challenger = { path = "../third_party/Plonky3/challenger" }
+p3-dft = { path = "../third_party/Plonky3/dft" }
+p3-util = { path = "../third_party/Plonky3/util" }
+p3-security = { path = "../third_party/Plonky3/security" }
+
+[profile.release]
+debug = false

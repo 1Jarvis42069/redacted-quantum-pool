@@ -1,0 +1,49 @@
+[package]
+name = "pool-browser-prover"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "native-bench"
+path = "src/bin/native_bench.rs"
+
+[features]
+default = []
+parallel = ["p3-maybe-rayon/parallel"]
+cluster-localnet = ["pool-stmt/cluster-localnet"]
+cluster-devnet = ["pool-stmt/cluster-devnet"]
+cluster-mainnet-beta = ["pool-stmt/cluster-mainnet-beta"]
+
+[dependencies]
+pool-stmt = { path = "../pool/pool/stmt", default-features = false, features = ["t128s10"] }
+p3-challenger = { path = "../pool/third_party/Plonky3/challenger" }
+p3-commit = { path = "../pool/third_party/Plonky3/commit" }
+p3-dft = { path = "../pool/third_party/Plonky3/dft" }
+p3-field = { path = "../pool/third_party/Plonky3/field" }
+p3-fri = { path = "../pool/third_party/Plonky3/fri" }
+p3-matrix = { path = "../pool/third_party/Plonky3/matrix" }
+p3-merkle-tree = { path = "../pool/third_party/Plonky3/merkle-tree" }
+p3-symmetric = { path = "../pool/third_party/Plonky3/symmetric" }
+p3-uni-stark = { path = "../pool/pool/vendor/p3-uni-stark" }
+p3-util = { path = "../pool/third_party/Plonky3/util" }
+p3-maybe-rayon = { path = "vendor/p3-maybe-rayon" }
+itertools = "0.15"
+spin = "0.12"
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+rand = { version = "0.10.1", default-features = false, features = ["std_rng"] }
+
+# p3-field, p3-merkle-tree, p3-uni-stark and the rest take p3-maybe-rayon from
+# the Plonky3 workspace path. Point that one package at the vendored adapter.
+# Same crate, so the lockfile does not contain two copies.
+[patch.'file:///ABSOLUTE/PATH/TO/redacted-quantum-pool/pool/third_party/Plonky3/maybe-rayon']
+p3-maybe-rayon = { path = "vendor/p3-maybe-rayon" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false

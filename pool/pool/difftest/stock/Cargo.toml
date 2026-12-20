@@ -1,0 +1,28 @@
+# PRISTINE copy of Plonky3 v0.8.0 (a21e3ed) uni-stark src, renamed so the difftest harness can link stock and vendored side by side. TEST-ONLY.
+[package]
+name = "p3-uni-stark-stock"
+version = "0.8.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+profile = []
+parallel = ["p3-maybe-rayon/parallel"]
+
+[dependencies]
+p3-air = { path = "../../../third_party/Plonky3/air" }
+p3-challenger = { path = "../../../third_party/Plonky3/challenger" }
+p3-commit = { path = "../../../third_party/Plonky3/commit" }
+p3-field = { path = "../../../third_party/Plonky3/field" }
+p3-matrix = { path = "../../../third_party/Plonky3/matrix" }
+p3-maybe-rayon = { path = "../../../third_party/Plonky3/maybe-rayon" }
+p3-security = { path = "../../../third_party/Plonky3/security" }
+p3-util = { path = "../../../third_party/Plonky3/util" }
+itertools = { version = "0.15.0", default-features = false, features = ["use_alloc"] }
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
+thiserror = { version = "2.0", default-features = false }
+tracing = { version = "0.1.44", default-features = false, features = ["attributes"] }
+
+[target.'cfg(target_os = "solana")'.dependencies]
+solana-define-syscall = "=4.0.1"

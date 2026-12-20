@@ -1,0 +1,46 @@
+Snapshot pins of rust-snapshot/ (each one `git archive <commit> pool/program`):
+- 2026-12-14: V7 r5 (reviewer F4), research/push-to-mainnet/freeze2/pool branch v7r4-simple @ 66e718807fcf5faf86b6db083330f6ee04c98cb9
+  (lifecycle.rs sha256 e87b0d4d0b0e68ea14231b67fb67899e8de4b732cc722d4a520699250cca5c4c; only lifecycle.rs changes in pool/program).
+  Op 67 `is_vault_config` now also enforces the vault's reserved-zero ranges (C_OPEN_NONCE [16..24], C_RESERVED5 [1044..1048],
+  C_TAIL [4736..5120]; +5 lines at line 1453).
+  Mechanical repin: all 92 lines make-crate.sh copies are byte-identical to d860c6a (ranges 1472,1474 and 2523,2541 shifted by +5;
+  all earlier ranges offset 0), so the extraction is unchanged. Op 67 remains not modelled.
+- 2026-12-13: V7 r4 simple handover (DESIGN-HANDOVER-SIMPLE.md), /tmp/v7r4-handover/pool branch v7r4-simple @ d860c6acb3dbbbcab2c6e65c4de0b2d886e88ff8
+  (lifecycle.rs sha256 c75ff7dbb1e51271e2240312c1d129f667fb3c7055334c74fa4c9e6a31ef56a6; only lifecycle.rs changes in pool/program).
+  Op 67 is an ordinary proposal of the pool's governance vault: data 67 || new vault, accounts [config, governance
+  vault signer, the new vault's config]; guard 103 G_GOV_DEST (a live layout-5 vault config naming that vault;
+  replaces G_GOV_POINTER, 104 G_GOV_KEY removed); still sets Config[8..40] and clears every pending schedule.
+  Mechanical repin: all 92 lines make-crate.sh copies are byte-identical to b5acf5d (ranges shifted by 0 to -5 only),
+  so the extraction is unchanged. Op 67 remains not modelled.
+  Audit V7R4-A-1 (doc only): because op 67 clears a populated move slot, the Rust reading of `move_never_overwritten`
+  (a scheduled move is only kept, activated or cancelled by its own kind) no longer holds at this pin; the theorem
+  holds for the model's transition relation, which has no op 67 (README, move slot row).
+- 2026-12-13: V7 r4 governance handover, research/push-to-mainnet/freeze2/pool @ b5acf5d8daa0a53eebfce225c9eefbba63edd13e
+  (041246a V7 r4 op 67 redesign, b5acf5d gate r39 test re-anchor; only lifecycle.rs changes in pool/program)
+  (lifecycle.rs sha256 a48065a78a05aef9a7eca910f37a77120d6aa237c0d368ad16930f1e9f2c5ca5). Op 67 is now one step:
+  data 67 || new vault, accounts [config, governance vault signer, vault program's governance pointer, ProgramData];
+  guards 103 G_GOV_POINTER (replaces G_NO_GOV_OFFER) and 104 G_GOV_KEY; it sets Config[8..40] and clears every pending
+  schedule (cap, float target, suite, contribution, deadline, move slot, Config[213..245]). Mechanical repin: all 92
+  lines make-crate.sh copies are byte-identical to 73516d2 (ranges shifted only), so the extraction is unchanged.
+  Op 67 is still NOT modelled (State.gov fixed; its schedule clearing is not modelled either). Current (lean-pool branch v7-r3-freeze).
+- 2026-12-12: V7 r3 freeze, /tmp/v7-r3-freeze/pool @ 73516d2 (branch v7-r3-freeze = v7r2-fix b8fd79e + v7-govptr 3e43015;
+  program adds op 67 hand_over_governance + Config[213..245] pending_governance + guard 103; lib.rs lifecycle_op 65..=67)
+  (lifecycle.rs sha256 eeba1242a9939d75e874da2330c1d108d6fdcb9766631414d706097901b87c45). Mechanical repin: every line
+  make-crate.sh copies is byte-identical to c9128a8 (ranges shifted only), so the extraction is unchanged. Op 67 is NOT
+  modelled: State.gov stays fixed in the model, while op 67 moves Config[8..40] (who signs the gov ops); no float, fee or
+  tree state changes.
+- 2026-12-12: V7 unified, /tmp/v7-unified/pool @ c9128a883fbf44d45055433a2fa9f8994347812e (program content = pool 0c16319:
+  600b2df r29 reviewer L-3 fee wallet -> Float (`wallet_cannot_take`), rehearsal feature, 0c16319 devnet PDA table 9wbM)
+  (lifecycle.rs sha256 6ba3cccc3df007647bb8bd0dd92fa5e26d0820cb76a183bd465d604618b18076).
+- 2026-12-11: V7 r28 L1/L2 (op 66 key-wallet policy, op 55 Float fallback), pool worktree /tmp/v7-r4/pool (branch v7-rollover) @ a181cd76e2ecaca89ff12a4285ca4027aeb0d8a2
+  (lifecycle.rs sha256 936b779f25cb3745ad50b204067013a469ee0edbe6b0bd2676eae8d50a4e7e3c).
+- 2026-12-11: V7 rollover + fee destination, pool worktree /tmp/v7-r4/pool (branch v7-rollover) @ 276b5b382a6f04f220bc2342a37e0cdf58e864b8
+  (lifecycle.rs sha256 e7d4953669a3754ccd023d5b36d58bf4adb4a892ff83611d607ba21c8318e83a). pool/program is identical to ac4a6e6
+  (c0551f4 rollover, 5e178b9 fee destination; 6634761/276b5b3 change only build scripts).
+- 2026-12-10: V7 B2 entry pause, research/push-to-mainnet/freeze2/pool branch v7-pool-pause @ 1a6b3a6ad9e76a816251d1e717ae1a497848f6ae
+  (lifecycle.rs sha256 23d330dac13a8a1a895a72b1b0935fb11ecc324882f4c059c9da88e2509148d3).
+- 2026-11-30: freeze-r2, research/push-to-mainnet/freeze2/pool @ 5a3b3f4a8106b0e0e429eb14c3ed7495084e0dbf
+  (lifecycle.rs sha256 89a82e1691cb7d88e61807031e550802727b6b2c276d38951dafaec3023ebd34).
+- before: reviewer-poolfix reviewer-reviewer-fixes @ 9e5f26cb521dedb5132917626086cd705d29b4cc
+  (lifecycle.rs sha256 65a649af1c8a60f20000a391a3b0c0a56912c6db031b91997293d6ae24a94b53); model at lean-pool c12742e.
+REPORT-REVIEWER-FIXES.md in this folder belongs to the 9e5f26c pin; REFINEMENT.md is the current mapping.
