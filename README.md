@@ -2,7 +2,7 @@
 
 A privacy pool for SOL on Solana. The proofs and the notes rest only on hashes (a STARK over Poseidon2, built with
 Plonky3), with no elliptic-curve assumption a quantum computer could break; Solana transaction signatures (deposits,
-fee payers, the upgrade key) are still classical Ed25519. You make SOL private in fixed pieces and later make it
+fee payers, the members of the multisig that holds the upgrade authority) are still classical Ed25519. You make SOL private in fixed pieces and later make it
 public to any address. An exit can be linked only to the set of earlier deposits of the same piece size; while few
 people use the pool that set is small, so waiting for more deposits gives more privacy.
 
@@ -16,14 +16,26 @@ The SDK, the command line and the relayer that use this pool are in `toolkit/` o
 **https://github.com/1Jarvis42069/redacted-quantum-vault**.
 
 > **Not externally audited.** It has had many internal adversarial review rounds and the Lean proofs listed in
-> `lean/README.md`, not an outside audit. The program is live on mainnet and can be upgraded by one classical key
-> today. Keep amounts small until the code has survived public review and time.
+> `lean/README.md`, not an outside audit. The program is live on mainnet and can be upgraded, with no time lock, by a
+> 3-of-5 multisig: the Redacted quantum vault (same authority as the vault program), not by any one key. Keep amounts
+> small until the code has survived public review and time.
 
 | | |
 |---|---|
 | Program id | `2v5Bpm3wuVuFfUSvxPykxEY2mWLbVmMwryaVy6JkRLYg` |
 | This build on mainnet since | slot 483745466 (2026-12-20 UTC) |
 | Mainnet build | `pool/scripts/build-prod.sh mainnet-beta`: 421,400 bytes, sha256 `63ac3ed84e38e967895b5066de66f5dc3536159af2ba3762ed22b0a18af90328` |
+
+Who can upgrade it, with no wallet or key file: read the upgrade authority, then check it is off the ed25519 curve.
+An off-curve address has no private key, so no single person can sign for it: only the vault program that derives
+it can, acting on a proposal its members approved (3 of 5).
+
+```sh
+R=https://api.mainnet-beta.solana.com
+PD=$(curl -s $R -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["2v5Bpm3wuVuFfUSvxPykxEY2mWLbVmMwryaVy6JkRLYg",{"encoding":"jsonParsed"}]}' | jq -r .result.value.data.parsed.info.programData)
+AUTH=$(curl -s $R -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["'$PD'",{"encoding":"jsonParsed"}]}' | jq -r .result.value.data.parsed.info.authority); echo $AUTH
+node -e 'const {PublicKey}=require("@solana/web3.js"); console.log("has a private key:", PublicKey.isOnCurve(new PublicKey(process.argv[1]).toBytes()))' $AUTH   # must print false
+```
 
 ## Official places
 
